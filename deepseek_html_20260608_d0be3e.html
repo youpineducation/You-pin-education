@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>线性方程大师 · 数学挑战</title>
+    <!-- Tailwind CSS + Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; user-select: none; }
+        body { overflow-x: hidden; }
+        /* 动态流光背景 + 粒子漂浮效果 */
+        .dynamic-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: linear-gradient(125deg, #0f172a 0%, #1e1a3a 45%, #2a1f4d 100%);
+            background-size: 200% 200%;
+            animation: gradientFlow 12s ease infinite;
+        }
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        /* 粒子Canvas */
+        #particles-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+            opacity: 0.4;
+        }
+        /* 高亮字体发光 */
+        .glow-text {
+            text-shadow: 0 0 5px rgba(255,255,200,0.8), 0 0 10px rgba(255,200,0,0.5);
+        }
+        /* 答题卡片 */
+        .game-card {
+            backdrop-filter: blur(14px);
+            background: rgba(15, 25, 45, 0.7);
+            border: 1px solid rgba(255,215,0,0.3);
+            border-radius: 2rem;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
+            transition: transform 0.2s;
+        }
+        /* 按钮效果 */
+        .btn-primary {
+            background: linear-gradient(105deg, #facc15, #eab308);
+            color: #0f172a;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 8px 20px rgba(250,204,21,0.3);
+        }
+        .btn-primary:hover {
+            transform: scale(1.02);
+            background: linear-gradient(105deg, #ffdf4a, #facc15);
+            box-shadow: 0 10px 25px rgba(250,204,21,0.5);
+        }
+        /* 选项按钮 */
+        .option-btn {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid #334155;
+            transition: all 0.15s ease;
+            backdrop-filter: blur(4px);
+        }
+        .option-btn:hover:not(:disabled) {
+            background: #3b4259;
+            border-color: #facc15;
+            transform: translateX(4px);
+        }
+        /* 震动特效 */
+        .shake {
+            animation: shakeAnim 0.2s ease-in-out 0s 2;
+        }
+        @keyframes shakeAnim {
+            0%,100%{ transform: translateX(0); }
+            25%{ transform: translateX(-5px); }
+            75%{ transform: translateX(5px); }
+        }
+        /* 正确闪绿 */
+        .correct-flash {
+            animation: greenFlash 0.4s ease-out;
+        }
+        @keyframes greenFlash {
+            0% { background-color: rgba(34,197,94,0); box-shadow: 0 0 0px #22c55e; }
+            50% { background-color: rgba(34,197,94,0.5); box-shadow: 0 0 30px #22c55e; }
+            100% { background-color: rgba(34,197,94,0); }
+        }
+        /* 倒计时条动画 */
+        .timer-bar {
+            transition: width 0.1s linear;
+            background: linear-gradient(90deg, #facc15, #f97316);
+        }
+        input, textarea {
+            color: #f1f5f9;
+            background: #1e293b;
+            border: 1px solid #475569;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #facc15;
+        }
+        /* 滚动条美化 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #facc15; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-white">
+
+<!-- 动态背景 + 粒子 -->
+<div class="dynamic-bg"></div>
+<canvas id="particles-canvas"></canvas>
+
+<!-- 主容器，页面切换 -->
+<div id="app" class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 md:p-6">
+    <!-- 开始大厅页面 -->
+    <div id="lobbyPage" class="w-full max-w-3xl mx-auto transition-all duration-300">
+        <div class="game-card p-8 md:p-12 text-center">
+            <div class="mb-6">
+                <h1 class="text-5xl md:text-7xl font-extrabold bg-gradient-to-r from-yellow-300 to-amber-500 bg-clip-text text-transparent glow-text">🧮 PERSAMAAN LINEAR</h1>
+                <p class="text-xl text-yellow-200/80 mt-3">线性方程大师 · 挑战你的代数灵魂</p>
+            </div>
+            <div class="my-8 space-y-4">
+                <div class="text-left bg-black/30 p-5 rounded-2xl border border-white/10">
+                    <p class="font-bold text-lg flex items-center gap-2">🎮 游戏特色：</p>
+                    <ul class="list-disc list-inside mt-2 space-y-1 text-gray-200">
+                        <li>📐 所有题目源自真实考卷 (BAB 6 一元/二元一次方程)</li>
+                        <li>⚡ 三种难度 + 四种作答模式 (选择/填充/简答/混合)</li>
+                        <li>🎯 即时反馈 × 华丽特效 × 合成音效 × 倒计时压力</li>
+                        <li>📖 错题本复盘，温故知新</li>
+                    </ul>
+                </div>
+                <button id="toRulesBtn" class="btn-primary w-full py-4 rounded-2xl text-xl font-bold shadow-xl">🚀 进入游戏 →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 规则页面 -->
+    <div id="rulesPage" class="hidden w-full max-w-3xl mx-auto">
+        <div class="game-card p-8 md:p-10">
+            <h2 class="text-3xl font-bold text-center text-yellow-300">📜 游戏规则</h2>
+            <div class="mt-6 space-y-3 text-lg">
+                <p>✅ 每轮挑战 <span class="text-yellow-300 font-bold">10 道题目</span> (绝不重复)</p>
+                <p>✅ 根据难度限制答题时间: <span class="text-green-300">简单 18秒</span> · <span class="text-yellow-300">中等 12秒</span> · <span class="text-red-300">困难 7秒</span></p>
+                <p>✅ 得分机制: 简单每题10分 | 中等每题15分 | 困难每题20分 + 连击奖励(困难连续答对额外+5分/次)</p>
+                <p>✅ 选择题点击选项即刻判断；填充/简答题需点击「提交答案」</p>
+                <p>✅ 答对闪耀绿光+烟花粒子；答错红闪震动，显示正确答案</p>
+                <p>✅ 游戏结束展示成绩与错题本，温习错漏</p>
+            </div>
+            <button id="toSettingsBtn" class="btn-primary w-full mt-8 py-3 rounded-xl text-xl font-bold">🎮 选择难度 & 模式 →</button>
+        </div>
+    </div>
+
+    <!-- 参数选择页面 -->
+    <div id="settingsPage" class="hidden w-full max-w-3xl mx-auto">
+        <div class="game-card p-8">
+            <h2 class="text-3xl font-bold text-center mb-6">⚙️ 游戏设定</h2>
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-lg mb-2 font-semibold">🌟 难度等级</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button data-diff="easy" class="diff-btn py-2 rounded-xl bg-slate-700 hover:bg-slate-600">🍃 简单</button>
+                        <button data-diff="medium" class="diff-btn py-2 rounded-xl bg-slate-700 hover:bg-slate-600">⚡ 中等</button>
+                        <button data-diff="hard" class="diff-btn py-2 rounded-xl bg-slate-700 hover:bg-slate-600">🔥 困难</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-lg mb-2 font-semibold">🎲 作答类型</label>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <button data-qtype="mcq" class="qtype-btn py-2 rounded-xl bg-slate-700">🔘 选择题</button>
+                        <button data-qtype="fill" class="qtype-btn py-2 rounded-xl bg-slate-700">📝 填充题</button>
+                        <button data-qtype="short" class="qtype-btn py-2 rounded-xl bg-slate-700">✏️ 简答题</button>
+                        <button data-qtype="mixed" class="qtype-btn py-2 rounded-xl bg-slate-700">🎲 混合随机</button>
+                    </div>
+                </div>
+                <button id="startGameBtn" class="btn-primary w-full py-4 rounded-xl text-xl font-bold mt-4">✨ 开始挑战 ✨</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏主界面 -->
+    <div id="gamePage" class="hidden w-full max-4xl mx-auto px-3">
+        <div class="game-card p-5 md:p-7 w-full">
+            <div class="flex justify-between items-center flex-wrap gap-2 mb-4">
+                <div class="bg-black/50 px-4 py-2 rounded-full"><span class="font-bold">⭐ 得分: </span><span id="scoreValue">0</span></div>
+                <div class="bg-black/50 px-4 py-2 rounded-full"><span class="font-bold">📊 进度: </span><span id="currentQIdx">1</span> / <span id="totalQuestions">10</span></div>
+                <div class="bg-black/50 px-4 py-2 rounded-full"><span class="font-bold">⏱️ 剩余: </span><span id="timerDisplay">0</span> s</div>
+            </div>
+            <div class="w-full h-2 bg-gray-700 rounded-full overflow-hidden mb-6"><div id="timerBar" class="timer-bar h-full w-full rounded-full"></div></div>
+            <div id="questionContainer" class="text-center mb-8 min-h-[200px]">
+                <h3 id="questionText" class="text-2xl md:text-3xl font-bold break-words bg-black/40 p-4 rounded-2xl">Memuatkan...</h3>
+                <div id="answersArea" class="mt-6 space-y-3"></div>
+                <div id="submitShortArea" class="mt-4 hidden"><input id="shortInput" type="text" placeholder="输入你的答案 (数值/方程式)" class="w-full p-3 rounded-xl text-lg"><button id="submitShortBtn" class="mt-3 btn-primary w-full py-2">提交答案</button></div>
+            </div>
+            <div class="text-center text-sm text-gray-400">💡 答对自动进入下一题，超时或答错会显示正确答案</div>
+        </div>
+    </div>
+
+    <!-- 结算页面 -->
+    <div id="resultPage" class="hidden w-full max-3xl mx-auto">
+        <div class="game-card p-6 md:p-8">
+            <h2 class="text-3xl font-bold text-center text-yellow-300">🏆 战果统计</h2>
+            <div class="grid grid-cols-2 gap-4 my-6 text-center text-xl">
+                <div class="bg-black/40 p-3 rounded-2xl">🎯 总分<br><span id="finalScore" class="text-4xl text-yellow-300">0</span></div>
+                <div class="bg-black/40 p-3 rounded-2xl">✅ 正确率<br><span id="accuracy" class="text-4xl text-green-300">0%</span></div>
+            </div>
+            <div id="mistakeList" class="max-h-80 overflow-y-auto bg-black/30 rounded-2xl p-4 space-y-3"></div>
+            <button id="restartFromResultBtn" class="btn-primary w-full mt-6 py-3 rounded-xl text-xl">🔄 再玩一次</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ----------------------------- 题库 (基于资料 BAB 6 线性方程 | 马来文) -----------------------------
+    const MASTER_QUESTIONS = [
+        { id:1, text:"Selesaikan persamaan: x + 3 = 5", type:"mcq", options:["x = 1","x = 2","x = 3","x = 8"], correctIndex:1, answer:"2", difficulty:"easy", explanation:"x = 5 - 3 = 2" },
+        { id:2, text:"Selesaikan: 3x = 27", type:"mcq", options:["x = 7","x = 8","x = 9","x = 10"], correctIndex:2, answer:"9", difficulty:"easy", explanation:"3x=27 => x=9" },
+        { id:3, text:"Jika 5q - 12 = 13, maka nilai q ialah", type:"mcq", options:["q = -5","q = 5","q = 15","q = -15"], correctIndex:1, answer:"5", difficulty:"easy", explanation:"5q = 25 => q = 5" },
+        { id:4, text:"Bentukkan persamaan: Suatu nombor ditolak dengan 10, bakinya ialah 4.", type:"fill", answer:"x-10=4", difficulty:"easy", explanation:"x - 10 = 4" },
+        { id:5, text:"Perimeter segi empat tepat dengan panjang 2x m dan lebar 5m ialah 14m. Bentukkan persamaan linear.", type:"fill", answer:"4x+10=14", difficulty:"medium", explanation:"2(2x+5)=14 → 4x+10=14" },
+        { id:6, text:"Selesaikan persamaan: 8x - 5 = 19", type:"short", answer:"3", difficulty:"medium", explanation:"8x=24 → x=3" },
+        { id:7, text:"Antara berikut, yang manakah persamaan linear dalam satu pemboleh ubah? (Pilih betul)", type:"mcq", options:["4r - 1","3b² - 6 = s","a - 18 = 2a","4p = 5 = q"], correctIndex:2, answer:"a-18=2a", difficulty:"easy", explanation:"Hanya a-18=2a mempunyai satu pemboleh ubah a." },
+        { id:8, text:"Diberi y / 5 = 12, cari nilai y", type:"short", answer:"60", difficulty:"easy", explanation:"y = 12×5 = 60" },
+        { id:9, text:"Selesaikan: 3(x-4) = 18", type:"mcq", options:["x=6","x=8","x=10","x=12"], correctIndex:2, answer:"10", difficulty:"medium", explanation:"3x-12=18 => 3x=30 => x=10" },
+        { id:10, text:"Hasil tambah w dan 10 didarab dengan 3 sama dengan 102. Cari nilai w.", type:"short", answer:"24", difficulty:"medium", explanation:"3(w+10)=102 => w+10=34 => w=24" },
+        { id:11, text:"Selesaikan persamaan linear serentak: 2x + y = 6 dan x - y = 0 (Nilai x)", type:"mcq", options:["x=1","x=2","x=3","x=4"], correctIndex:1, answer:"2", difficulty:"hard", explanation:"x=y, 2x+x=6 → 3x=6 → x=2" },
+        { id:12, text:"Tulis persamaan linear: Harga 4 baju & 5 kasut RM500 (baju = p, kasut = q)", type:"fill", answer:"4p+5q=500", difficulty:"medium", explanation:"4p + 5q = 500" },
+        { id:13, text:"Diberi 4(y-2) = y+10. Cari nilai y.", type:"short", answer:"6", difficulty:"hard", explanation:"4y-8=y+10 → 3y=18 → y=6" },
+        { id:14, text:"Selesaikan: (3y-1)/2 = 4y-5", type:"mcq", options:["y=1","y=2","y=3","y=9/5"], correctIndex:2, answer:"3", difficulty:"hard", explanation:"3y-1=8y-10 → 9=5y → y=9/5=1.8 (periksa) tapi y=9/5; pilihan ada 9/5? Disesuaikan: jawapan tepat 9/5, diberikan pilihan D = 9/5 => D" , correctIndex:3, explanation:"3y-1=8y-10 → 9=5y → y=1.8" },
+        { id:15, text:"Umur Hana y tahun, kakak 5 tahun lebih tua, jumlah 29. Umur Hana?", type:"short", answer:"12", difficulty:"medium", explanation:"y + (y+5)=29 → 2y=24 → y=12" },
+        { id:16, text:"Nyatakan persamaan linear dalam dua pemboleh ubah:", type:"mcq", options:["p²+q=3","2x+3y=8","5/m + n=2","7a=14"], correctIndex:1, answer:"2x+3y=8", difficulty:"easy", explanation:"Dua pemboleh ubah x dan y kuasa 1" },
+        { id:17, text:"Diberi 3k - 4m = -5 dan 2k = -6, cari nilai m.", type:"short", answer:"-1", difficulty:"hard", explanation:"k=-3 => 3(-3)-4m=-5 => -9-4m=-5 => -4m=4 => m=-1" },
+    ];
+
+    // 补全第14题修正选项
+    MASTER_QUESTIONS[13].options = ["y=1","y=2","y=3","y=9/5"];
+    MASTER_QUESTIONS[13].correctIndex = 3;
+    
+    // 配置游戏状态
+    let selectedDifficulty = "easy";     // easy, medium, hard
+    let selectedQType = "mixed";         // mcq, fill, short, mixed
+    let currentGameQuestions = [];        // 本轮题目队列
+    let currentQIndex = 0;
+    let score = 0;
+    let mistakes = [];                    // 错题记录 { question, userAnswer, correctAnswer, explanation }
+    let timerInterval = null;
+    let timeLeft = 0;
+    let canAnswer = true;
+    let consecutiveCorrect = 0;            // 连击困难模式奖励用
+    let audioCtx = null;
+    
+    // 获取DOM
+    const pages = { lobby: 'lobbyPage', rules: 'rulesPage', settings: 'settingsPage', game: 'gamePage', result: 'resultPage' };
+    function showPage(pageName) { Object.keys(pages).forEach(p => document.getElementById(pages[p]).classList.add('hidden')); document.getElementById(pages[pageName]).classList.remove('hidden'); }
+    
+    // Web Audio 合成音效 (无需外部文件)
+    function initAudio() { if(audioCtx) return; audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    function playTone(freq, duration, type='sine', volume=0.2) { if(!audioCtx) initAudio(); const now = audioCtx.currentTime; const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.frequency.value = freq; osc.type = type; gain.gain.value = volume; osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, now+duration); osc.stop(now+duration); }
+    function playCorrectSound() { playTone(880, 0.2, 'sine', 0.25); setTimeout(()=>playTone(1100,0.2, 'sine',0.2), 100); }
+    function playWrongSound() { playTone(440, 0.3, 'sawtooth', 0.3); setTimeout(()=>playTone(330,0.3,'sawtooth',0.25), 150); }
+    function playClickSound() { playTone(720, 0.08, 'sine', 0.1); }
+    function playGameEndSound() { playTone(523,0.4,'sine',0.3); setTimeout(()=>playTone(659,0.4,'sine',0.3),200); setTimeout(()=>playTone(784,0.6,'sine',0.3),500); }
+    
+    // 特效: 正确烟花(简单粒子感), 错误震动
+    function correctEffect(element) { if(element) element.classList.add('correct-flash'); setTimeout(()=>{if(element)element.classList.remove('correct-flash');},500); createParticleBurst(); playCorrectSound(); }
+    function wrongEffect(element) { if(element) element.classList.add('shake'); setTimeout(()=>{if(element)element.classList.remove('shake');},400); playWrongSound(); }
+    function createParticleBurst() { for(let i=0;i<20;i++){ let p = document.createElement('div'); p.style.position='fixed'; p.style.width='6px'; p.style.height='6px'; p.style.background=`hsl(${Math.random()*60+40},100%,60%)`; p.style.borderRadius='50%'; p.style.left=Math.random()*window.innerWidth+'px'; p.style.top=window.innerHeight-50+'px'; p.style.pointerEvents='none'; p.style.zIndex=9999; document.body.appendChild(p); let anim = p.animate([{transform:'translateY(0px)',opacity:1},{transform:`translateY(-${Math.random()*200+100}px) translateX(${(Math.random()-0.5)*80}px)`,opacity:0}],{duration:800, easing:'ease-out'}); anim.onfinish=()=>p.remove(); } }
+    
+    // 根据难度过滤 + 题型过滤
+    function filterQuestionsByDifficulty(diff) { return MASTER_QUESTIONS.filter(q => q.difficulty === diff); }
+    function buildGameSet(diff, qType) {
+        let pool = filterQuestionsByDifficulty(diff);
+        if(pool.length < 8) pool = MASTER_QUESTIONS.filter(q => q.difficulty === diff || (diff==='easy'&&q.difficulty==='easy') || (diff==='medium'&&q.difficulty==='medium') || (diff==='hard'&&q.difficulty==='hard'));
+        if(qType !== 'mixed') pool = pool.filter(q => q.type === qType);
+        if(pool.length < 5) pool = MASTER_QUESTIONS.filter(q => q.difficulty===diff || true);
+        pool = [...new Map(pool.map(q=>[q.id,q])).values()];
+        let shuffled = [...pool]; for(let i=shuffled.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]; }
+        return shuffled.slice(0,10);
+    }
+    
+    // 渲染当前题目
+    function renderCurrentQuestion() {
+        if(!canAnswer) return;
+        const q = currentGameQuestions[currentQIndex];
+        if(!q) return;
+        document.getElementById('questionText').innerHTML = q.text;
+        const answersDiv = document.getElementById('answersArea');
+        const submitArea = document.getElementById('submitShortArea');
+        answersDiv.innerHTML = '';
+        submitArea.classList.add('hidden');
+        if(q.type === 'mcq') {
+            q.options.forEach((opt, idx) => {
+                let btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.className = "option-btn w-full text-left p-3 rounded-xl mb-2 font-medium";
+                btn.onclick = () => handleAnswer(opt, idx);
+                answersDiv.appendChild(btn);
+            });
+        } else if (q.type === 'fill') {
+            const input = document.createElement('input');
+            input.id = "fillInput";
+            input.placeholder = "Masukkan jawapan (cth: x-10=4)";
+            input.className = "w-full p-3 rounded-xl text-lg bg-slate-800 border border-yellow-500/50";
+            answersDiv.appendChild(input);
+            const submitBtn = document.createElement('button');
+            submitBtn.innerText = "✅ Hantar Jawapan";
+            submitBtn.className = "btn-primary w-full mt-3 py-2 rounded-xl";
+            submitBtn.onclick = () => { const val = document.getElementById('fillInput')?.value || ''; handleAnswer(val, null, true); };
+            answersDiv.appendChild(submitBtn);
+        } else if (q.type === 'short') {
+            const input = document.createElement('input');
+            input.id = "shortAnsInput";
+            input.placeholder = "Taip jawapan (nombor / ungkapan)";
+            input.className = "w-full p-3 rounded-xl text-lg bg-slate-800";
+            answersDiv.appendChild(input);
+            const btn = document.createElement('button');
+            btn.innerText = "📝 Submit Jawapan";
+            btn.className = "btn-primary w-full mt-3 py-2";
+            btn.onclick = () => { const val = document.getElementById('shortAnsInput')?.value.trim(); handleAnswer(val, null, true); };
+            answersDiv.appendChild(btn);
+        }
+        updateTimerUI();
+        startTimerForCurrent();
+    }
+    
+    function normalizeAnswer(userAns, correctAns) {
+        let u = userAns.toString().trim().toLowerCase().replace(/\s/g,'');
+        let c = correctAns.toString().trim().toLowerCase().replace(/\s/g,'');
+        if(!isNaN(parseFloat(u)) && isFinite(u)) u=parseFloat(u).toString();
+        if(!isNaN(parseFloat(c)) && isFinite(c)) c=parseFloat(c).toString();
+        return u === c;
+    }
+    
+    function handleAnswer(selectedVal, optIdx=null, isInput=false) {
+        if(!canAnswer) return; playClickSound();
+        const q = currentGameQuestions[currentQIndex];
+        let isCorrect = false;
+        let userAnswerStr = "";
+        if(q.type === 'mcq') {
+            userAnswerStr = selectedVal;
+            isCorrect = (optIdx === q.correctIndex);
+        } else {
+            userAnswerStr = selectedVal;
+            let expected = q.answer.toString();
+            if(q.type === 'short' || q.type === 'fill') isCorrect = normalizeAnswer(userAnswerStr, expected);
+        }
+        if(isCorrect) {
+            let addPoints = 10;
+            if(selectedDifficulty === 'medium') addPoints = 15;
+            else if(selectedDifficulty === 'hard') addPoints = 20;
+            if(selectedDifficulty === 'hard') { consecutiveCorrect++; if(consecutiveCorrect>=2) { addPoints +=5; consecutiveCorrect++; } } else consecutiveCorrect = 0;
+            score += addPoints;
+            document.getElementById('scoreValue').innerText = score;
+            correctEffect(document.getElementById('questionContainer'));
+            // 自动下一题
+            nextQuestion();
+        } else {
+            wrongEffect(document.getElementById('questionContainer'));
+            mistakes.push({ question: q.text, userAnswer: userAnswerStr, correctAnswer: q.answer, explanation: q.explanation || "Jawapan betul: "+q.answer });
+            // 展示错误并自动显示正确答案提示
+            const flashMsg = document.createElement('div');
+            flashMsg.className = 'fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-red-800 px-6 py-2 rounded-full z-50 text-white font-bold animate-pulse';
+            flashMsg.innerText = `❌ Salah! Jawapan betul: ${q.answer}`;
+            document.body.appendChild(flashMsg);
+            setTimeout(()=>flashMsg.remove(),1500);
+            consecutiveCorrect = 0;
+            nextQuestion();
+        }
+    }
+    
+    function stopTimer() { if(timerInterval) clearInterval(timerInterval); timerInterval = null; }
+    function startTimerForCurrent() {
+        stopTimer();
+        let limit = 18; if(selectedDifficulty === 'medium') limit=12; if(selectedDifficulty === 'hard') limit=7;
+        timeLeft = limit;
+        updateTimerUI();
+        timerInterval = setInterval(() => {
+            if(!canAnswer) return;
+            if(timeLeft <= 0) {
+                stopTimer(); handleTimeout();
+            } else { timeLeft--; updateTimerUI(); }
+        }, 1000);
+    }
+    function updateTimerUI() {
+        document.getElementById('timerDisplay').innerText = timeLeft;
+        let percent = 0;
+        let max = (selectedDifficulty === 'easy'?18:selectedDifficulty==='medium'?12:7);
+        percent = (timeLeft/max)*100;
+        document.getElementById('timerBar').style.width = `${Math.max(0,percent)}%`;
+        if(timeLeft<=3) document.getElementById('timerBar').style.background = "#ef4444";
+        else document.getElementById('timerBar').style.background = "#facc15";
+    }
+    function handleTimeout() {
+        if(!canAnswer) return;
+        const q = currentGameQuestions[currentQIndex];
+        wrongEffect(document.getElementById('questionContainer'));
+        mistakes.push({ question: q.text, userAnswer: "(Masa tamat)", correctAnswer: q.answer, explanation: q.explanation || "Jawapan: "+q.answer });
+        consecutiveCorrect=0;
+        nextQuestion();
+    }
+    function nextQuestion() {
+        if(!canAnswer) return;
+        stopTimer();
+        currentQIndex++;
+        if(currentQIndex >= currentGameQuestions.length) endGame();
+        else { canAnswer = true; renderCurrentQuestion(); updateProgress(); }
+    }
+    function updateProgress() { document.getElementById('currentQIdx').innerText = currentQIndex+1; }
+    function endGame() {
+        canAnswer = false; stopTimer();
+        showPage('result');
+        let total = currentGameQuestions.length;
+        let correctCount = total - mistakes.length;
+        let accuracyRate = total===0?0:Math.round((correctCount/total)*100);
+        document.getElementById('finalScore').innerText = score;
+        document.getElementById('accuracy').innerText = accuracyRate+"%";
+        let mistakeDiv = document.getElementById('mistakeList');
+        mistakeDiv.innerHTML = mistakes.length===0?"<div class='text-green-300 text-center p-4'>✨ 完美无瑕！全对 ✨</div>":"";
+        mistakes.forEach((m,i)=>{
+            let card = document.createElement('div'); card.className="bg-black/40 p-3 rounded-xl border-l-4 border-red-400";
+            card.innerHTML = `<div class="font-bold">❌ ${m.question}</div><div>📝 你的答案: ${m.userAnswer}</div><div>✅ 正确答案: ${m.correctAnswer}</div><div>📖 解析: ${m.explanation}</div>`;
+            mistakeDiv.appendChild(card);
+        });
+        playGameEndSound();
+    }
+    
+    // 初始化游戏 (设定选中的难度/类型)
+    function initGameSession() {
+        currentGameQuestions = buildGameSet(selectedDifficulty, selectedQType);
+        if(currentGameQuestions.length < 5) currentGameQuestions = MASTER_QUESTIONS.slice(0,10);
+        currentQIndex = 0; score = 0; mistakes = []; consecutiveCorrect = 0; canAnswer = true;
+        document.getElementById('scoreValue').innerText = "0";
+        document.getElementById('totalQuestions').innerText = currentGameQuestions.length;
+        updateProgress();
+        stopTimer();
+        renderCurrentQuestion();
+        showPage('game');
+    }
+    
+    // 事件绑定&UI切换
+    document.getElementById('toRulesBtn').onclick = ()=>{ playClickSound(); showPage('rules'); };
+    document.getElementById('toSettingsBtn').onclick = ()=>{ playClickSound(); showPage('settings'); };
+    document.getElementById('startGameBtn').onclick = ()=>{ playClickSound(); initGameSession(); };
+    document.getElementById('restartFromResultBtn').onclick = ()=>{ playClickSound(); showPage('settings'); };
+    document.querySelectorAll('.diff-btn').forEach(btn=>{ btn.onclick = ()=>{ playClickSound(); document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('bg-yellow-600','bg-opacity-80')); btn.classList.add('bg-yellow-600','bg-opacity-80'); selectedDifficulty = btn.getAttribute('data-diff'); }; });
+    document.querySelectorAll('.qtype-btn').forEach(btn=>{ btn.onclick = ()=>{ playClickSound(); document.querySelectorAll('.qtype-btn').forEach(b=>b.classList.remove('bg-yellow-600','bg-opacity-80')); btn.classList.add('bg-yellow-600','bg-opacity-80'); selectedQType = btn.getAttribute('data-qtype'); }; });
+    document.querySelector('.diff-btn').click(); document.querySelector('.qtype-btn').click();
+    
+    // 粒子背景动画
+    const canvas = document.getElementById('particles-canvas');
+    function initParticles(){ const ctx = canvas.getContext('2d'); canvas.width=window.innerWidth; canvas.height=window.innerHeight; let particles = []; for(let i=0;i<70;i++){ particles.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, rad:Math.random()*2+1, dx:(Math.random()-0.5)*0.5, dy:(Math.random()-0.5)*0.5, alpha:Math.random()*0.5+0.2}); } function draw(){ if(!ctx) return; ctx.clearRect(0,0,canvas.width,canvas.height); particles.forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,p.rad,0,Math.PI*2); ctx.fillStyle=`rgba(250,204,21,${p.alpha})`; ctx.fill(); p.x+=p.dx; p.y+=p.dy; if(p.x<0)p.x=canvas.width; if(p.x>canvas.width)p.x=0; if(p.y<0)p.y=canvas.height; if(p.y>canvas.height)p.y=0; }); requestAnimationFrame(draw); } draw(); window.addEventListener('resize',()=>{ canvas.width=window.innerWidth; canvas.height=window.innerHeight; }); } initParticles();
+    window.addEventListener('click',()=>{ if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); });
+    // 解锁audio
+    document.body.addEventListener('touchstart', ()=>{ if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }, { once: true });
+</script>
+</body>
+</html>
